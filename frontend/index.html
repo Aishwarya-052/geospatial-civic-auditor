@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Civic Lens | Street issue reporting</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1b2b26;
+      --muted: #64746d;
+      --surface: #ffffff;
+      --page: #f5f7f4;
+      --line: #dce5df;
+      --green: #146b4a;
+      --green-dark: #0e5137;
+      --green-soft: #e8f5ed;
+      --red: #a92c36;
+      --red-soft: #fff0ef;
+      --amber: #805500;
+      --amber-soft: #fff5d9;
+      --shadow: 0 12px 32px rgb(25 54 41 / 7%);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--page);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      color: #fff;
+      background: var(--green);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--green-dark);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid #80c6a5;
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.65;
+    }
+
+    .secondary-button {
+      border: 1px solid var(--line);
+      color: var(--green-dark);
+      background: #fff;
+    }
+
+    .secondary-button:hover {
+      background: var(--green-soft);
+    }
+
+    .page-header {
+      padding: 36px 20px 30px;
+      color: #fff;
+      background:
+        radial-gradient(circle at 85% 20%, rgb(137 204 164 / 28%), transparent 26%),
+        linear-gradient(120deg, #123f30, #146b4a);
+    }
+
+    .header-content,
+    main {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: #b8e4cb;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+    }
+
+    .page-header p:last-child {
+      max-width: 640px;
+      margin-bottom: 0;
+      color: #e2f1e8;
+    }
+
+    main {
+      padding: 28px 20px 56px;
+    }
+
+    .section-heading {
+      margin-bottom: 16px;
+    }
+
+    .section-heading h2 {
+      margin-bottom: 4px;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section-heading p,
+    .helper-text {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .panel h2 {
+      margin-bottom: 6px;
+      font-size: 1.25rem;
+    }
+
+    .panel-intro {
+      margin-bottom: 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .field label,
+    .field-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid #cbd7d0;
+      border-radius: 9px;
+      padding: 10px 12px;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 104px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      height: auto;
+      padding: 9px;
+      font-size: 0.86rem;
+    }
+
+    .coordinate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .sensor-row {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 16px;
+    }
+
+    .sensor-row button {
+      width: 100%;
+    }
+
+    .sensor-message {
+      min-height: 1.35em;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .preview {
+      margin: 12px 0 0;
+    }
+
+    .preview img {
+      display: block;
+      width: 100%;
+      max-height: 240px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+
+    .form-submit {
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .notice,
+    .verification-result {
+      margin-top: 16px;
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-size: 0.92rem;
+    }
+
+    .notice:empty {
+      display: none;
+    }
+
+    .notice-success,
+    .result-verified {
+      color: #145a3c;
+      background: var(--green-soft);
+    }
+
+    .notice-error,
+    .result-rejected {
+      color: #8d202a;
+      background: var(--red-soft);
+    }
+
+    .notice-info {
+      color: #684900;
+      background: var(--amber-soft);
+    }
+
+    .result-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .result-heading h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .badge,
+    .ticket-tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-verified {
+      color: #fff;
+      background: var(--green);
+    }
+
+    .badge-rejected {
+      color: #fff;
+      background: var(--red);
+    }
+
+    .result-reason {
+      margin: 0 0 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .score {
+      border: 1px solid rgb(20 90 60 / 14%);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: rgb(255 255 255 / 70%);
+    }
+
+    .score span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .score strong {
+      font-size: 1.08rem;
+    }
+
+    .dashboard {
+      margin-top: 30px;
+    }
+
+    .dashboard-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .dashboard-heading .section-heading {
+      margin-bottom: 0;
+    }
+
+    .ticket-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .ticket-card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fff;
+      box-shadow: 0 6px 18px rgb(25 54 41 / 4%);
+    }
+
+    .ticket-topline,
+    .ticket-id-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ticket-topline {
+      margin-bottom: 10px;
+    }
+
+    .ticket-card h3 {
+      margin: 0 0 5px;
+      overflow-wrap: anywhere;
+      font-size: 1.05rem;
+      text-transform: capitalize;
+    }
+
+    .ticket-card p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .ticket-tag {
+      color: #375448;
+      background: #edf3ef;
+      white-space: nowrap;
+    }
+
+    .priority-high {
+      color: #8d202a;
+      background: #fff0ef;
+    }
+
+    .priority-medium {
+      color: #805500;
+      background: #fff5d9;
+    }
+
+    .ticket-id-row code {
+      min-width: 0;
+      overflow: hidden;
+      color: #52635b;
+      font-size: 0.76rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .copy-button {
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      border: 1px dashed #bdcdc3;
+      border-radius: 14px;
+      padding: 28px 18px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .footer-note {
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    @media (max-width: 760px) {
+      .form-grid,
+      .ticket-list {
+        grid-template-columns: 1fr;
+      }
+
+      .page-header {
+        padding: 28px 18px 24px;
+      }
+
+      main {
+        padding: 22px 14px 40px;
+      }
+
+      .panel {
+        padding: 19px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .coordinate-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .dashboard-heading {
+        align-items: start;
+        flex-direction: column;
+      }
+
+      .dashboard-heading button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div class="header-content">
+      <p class="eyebrow">Community-powered street care</p>
+      <h1>Civic Lens</h1>
+      <p>Report local problems, confirm repairs, and follow every master ticket in one place.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="form-grid" aria-label="Issue reporting and repair verification">
+      <article class="panel">
+        <h2>Report a street issue</h2>
+        <p class="panel-intro">Share the location and a short description. Nearby reports are grouped automatically.</p>
+
+        <form id="reportForm">
+          <div class="field">
+            <label for="category">Issue category</label>
+            <select id="category" name="category" required>
+              <option value="pothole">Pothole</option>
+              <option value="garbage">Garbage</option>
+              <option value="streetlight">Streetlight</option>
+              <option value="drainage">Drainage</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Location and direction</span>
+            <div class="coordinate-grid">
+              <label>
+                <span class="helper-text">Latitude</span>
+                <input id="reportLatitude" name="latitude" type="number" min="-90" max="90" step="any" placeholder="12.9716" required>
+              </label>
+              <label>
+                <span class="helper-text">Longitude</span>
+                <input id="reportLongitude" name="longitude" type="number" min="-180" max="180" step="any" placeholder="77.5946" required>
+              </label>
+              <label>
+                <span class="helper-text">Bearing (°)</span>
+                <input id="reportBearing" name="compass_bearing" type="number" min="0" max="360" step="any" placeholder="0" required>
+              </label>
+            </div>
+          </div>
+
+          <div class="sensor-row">
+            <button class="secondary-button" id="reportSensors" type="button">Use device GPS &amp; compass</button>
+            <p class="sensor-message" id="reportSensorMessage" aria-live="polite"></p>
+          </div>
+
+          <div class="field">
+            <label for="description">What needs attention?</label>
+            <textarea id="description" name="description" maxlength="1000" placeholder="Describe the issue and nearby landmarks." required></textarea>
+          </div>
+
+          <div class="field">
+            <label for="reportPhoto">Take or choose a photo</label>
+            <input id="reportPhoto" name="photo" type="file" accept="image/*" capture="environment">
+            <p class="helper-text">Photo preview stays on this device; the report API currently accepts location and text only.</p>
+            <figure class="preview" id="reportPreview" hidden>
+              <img id="reportPreviewImage" alt="Preview of the selected issue photo">
+            </figure>
+          </div>
+
+          <button class="form-submit" id="reportSubmit" type="submit">Submit report</button>
+          <div class="notice" id="reportMessage" role="status" aria-live="polite"></div>
+        </form>
+      </article>
+
+      <article class="panel">
+        <h2>Verify a completed repair</h2>
+        <p class="panel-intro">Enter the master ticket ID and attach before-and-after photos for the location and repair checks.</p>
+
+        <form id="verificationForm">
+          <div class="field">
+            <label for="ticketId">Ticket ID</label>
+            <input id="ticketId" name="ticket_id" type="text" autocomplete="off" placeholder="Paste or copy an ID from the dashboard" required>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Contractor location and direction</span>
+            <div class="coordinate-grid">
+              <label>
+                <span class="helper-text">Latitude</span>
+                <input id="contractorLatitude" name="contractor_latitude" type="number" min="-90" max="90" step="any" placeholder="12.9716" required>
+              </label>
+              <label>
+                <span class="helper-text">Longitude</span>
+                <input id="contractorLongitude" name="contractor_longitude" type="number" min="-180" max="180" step="any" placeholder="77.5946" required>
+              </label>
+              <label>
+                <span class="helper-text">Bearing (°)</span>
+                <input id="contractorBearing" name="contractor_bearing" type="number" min="0" max="360" step="any" placeholder="0" required>
+              </label>
+            </div>
+          </div>
+
+          <div class="sensor-row">
+            <button class="secondary-button" id="contractorSensors" type="button">Use device GPS &amp; compass</button>
+            <p class="sensor-message" id="contractorSensorMessage" aria-live="polite"></p>
+          </div>
+
+          <div class="field">
+            <label for="beforeImage">Before image</label>
+            <input id="beforeImage" name="before_image" type="file" accept="image/*" required>
+          </div>
+          <div class="field">
+            <label for="afterImage">After image</label>
+            <input id="afterImage" name="after_image" type="file" accept="image/*" required>
+          </div>
+
+          <button class="form-submit" id="verificationSubmit" type="submit">Check and verify repair</button>
+          <div id="verificationResult" aria-live="polite"></div>
+        </form>
+      </article>
+    </section>
+
+    <section class="dashboard" aria-labelledby="dashboardTitle">
+      <div class="dashboard-heading">
+        <div class="section-heading">
+          <h2 id="dashboardTitle">Master tickets</h2>
+          <p id="dashboardStatus" role="status" aria-live="polite">Loading tickets…</p>
+        </div>
+        <button class="secondary-button" id="refreshTickets" type="button">Refresh tickets</button>
+      </div>
+      <div class="ticket-list" id="ticketList"></div>
+    </section>
+
+    <p class="footer-note">Device location and compass access may require a secure context (HTTPS or localhost).</p>
+  </main>
+
+  <script>
+    // Keep the API address in one place so it is easy to change for deployment.
+    const API_BASE_URL = "http://127.0.0.1:8000";
+    const ticketList = document.getElementById("ticketList");
+    const dashboardStatus = document.getElementById("dashboardStatus");
+
+    function showNotice(element, message, type) {
+      element.textContent = message;
+      element.className = `notice ${type}`;
+    }
+
+    function getDevicePosition() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("This browser does not provide device location."));
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          (error) => reject(new Error(error.message || "Location permission was not granted.")),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      });
+    }
+
+    async function getDeviceHeading() {
+      if (!("DeviceOrientationEvent" in window)) {
+        throw new Error("This browser does not provide compass readings.");
+      }
+
+      if (typeof DeviceOrientationEvent.requestPermission === "function") {
+        const permission = await DeviceOrientationEvent.requestPermission();
+        if (permission !== "granted") {
+          throw new Error("Compass permission was not granted.");
+        }
+      }
+
+      return new Promise((resolve, reject) => {
+        const eventName = "ondeviceorientationabsolute" in window
+          ? "deviceorientationabsolute"
+          : "deviceorientation";
+
+        function finish(error, heading) {
+          window.removeEventListener(eventName, readHeading);
+          window.clearTimeout(timeoutId);
+          if (error) {
+            reject(error);
+          } else {
+            resolve(heading);
+          }
+        }
+
+        function readHeading(event) {
+          const webkitHeading = event.webkitCompassHeading;
+          const heading = Number.isFinite(webkitHeading)
+            ? webkitHeading
+            : Number.isFinite(event.alpha)
+              ? (360 - event.alpha + 360) % 360
+              : null;
+
+          if (heading !== null) {
+            finish(null, heading);
+          }
+        }
+
+        const timeoutId = window.setTimeout(
+          () => finish(new Error("No compass reading received. You can enter the bearing manually.")),
+          10000
+        );
+        window.addEventListener(eventName, readHeading);
+      });
+    }
+
+    async function fillDeviceFields(latitudeId, longitudeId, bearingId, messageId) {
+      const message = document.getElementById(messageId);
+      message.textContent = "Reading device sensors…";
+
+      const results = await Promise.allSettled([
+        getDevicePosition(),
+        getDeviceHeading()
+      ]);
+
+      const position = results[0];
+      const heading = results[1];
+      const updates = [];
+
+      if (position.status === "fulfilled") {
+        document.getElementById(latitudeId).value = position.value.coords.latitude.toFixed(6);
+        document.getElementById(longitudeId).value = position.value.coords.longitude.toFixed(6);
+        updates.push("GPS filled");
+      } else {
+        updates.push(`GPS unavailable: ${position.reason.message}`);
+      }
+
+      if (heading.status === "fulfilled") {
+        document.getElementById(bearingId).value = heading.value.toFixed(1);
+        updates.push("compass filled");
+      } else {
+        updates.push(`compass unavailable: ${heading.reason.message}`);
+      }
+
+      message.textContent = updates.join(". ");
+    }
+
+    document.getElementById("reportSensors").addEventListener("click", () => {
+      fillDeviceFields("reportLatitude", "reportLongitude", "reportBearing", "reportSensorMessage");
+    });
+
+    document.getElementById("contractorSensors").addEventListener("click", () => {
+      fillDeviceFields(
+        "contractorLatitude",
+        "contractorLongitude",
+        "contractorBearing",
+        "contractorSensorMessage"
+      );
+    });
+
+    // Show a local preview without uploading or retaining the selected photo.
+    let previewUrl = null;
+    document.getElementById("reportPhoto").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      const preview = document.getElementById("reportPreview");
+      const image = document.getElementById("reportPreviewImage");
+
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      }
+
+      if (!file) {
+        preview.hidden = true;
+        image.removeAttribute("src");
+        return;
+      }
+
+      previewUrl = URL.createObjectURL(file);
+      image.src = previewUrl;
+      preview.hidden = false;
+    });
+
+    document.getElementById("reportForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const message = document.getElementById("reportMessage");
+      const button = document.getElementById("reportSubmit");
+      button.disabled = true;
+      button.textContent = "Submitting…";
+
+      const report = {
+        category: document.getElementById("category").value,
+        latitude: Number(document.getElementById("reportLatitude").value),
+        longitude: Number(document.getElementById("reportLongitude").value),
+        compass_bearing: Number(document.getElementById("reportBearing").value),
+        description: document.getElementById("description").value.trim()
+      };
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/report-issue`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(report)
+        });
+        const ticket = await response.json();
+
+        if (!response.ok) {
+          throw new Error(ticket.detail || "The report could not be submitted.");
+        }
+
+        const wasMerged = ticket.report_count > 1;
+        const outcome = wasMerged
+          ? `Merged with an existing master ticket (${ticket.report_count} reports).`
+          : "A new master ticket was created.";
+        showNotice(message, `${outcome} Ticket ID: ${ticket.id}`, "notice-success");
+        form.reset();
+        document.getElementById("reportPreview").hidden = true;
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = null;
+        }
+        await loadTickets();
+      } catch (error) {
+        showNotice(message, error.message, "notice-error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Submit report";
+      }
+    });
+
+    function addScore(container, label, value) {
+      const score = document.createElement("div");
+      score.className = "score";
+
+      const title = document.createElement("span");
+      title.textContent = label;
+      const result = document.createElement("strong");
+      result.textContent = Number.isFinite(value) ? `${value.toFixed(1)}%` : "—";
+
+      score.append(title, result);
+      container.append(score);
+    }
+
+    function showVerificationResult(verified, result, fallbackReason) {
+      const container = document.getElementById("verificationResult");
+      const card = document.createElement("section");
+      card.className = `verification-result ${verified ? "result-verified" : "result-rejected"}`;
+
+      const heading = document.createElement("div");
+      heading.className = "result-heading";
+      const badge = document.createElement("span");
+      badge.className = `badge ${verified ? "badge-verified" : "badge-rejected"}`;
+      badge.textContent = verified ? "VERIFIED" : "REJECTED";
+      const title = document.createElement("h3");
+      title.textContent = verified ? "Repair passed verification" : "Repair was not verified";
+      heading.append(badge, title);
+
+      const reason = document.createElement("p");
+      reason.className = "result-reason";
+      reason.textContent = result.reason || fallbackReason || "The verification request failed.";
+
+      const scores = document.createElement("div");
+      scores.className = "score-grid";
+      addScore(scores, "Scene similarity", result.scene_similarity_score);
+      addScore(scores, "Defect reduction", result.defect_reduction_percent);
+
+      card.append(heading, reason, scores);
+      container.replaceChildren(card);
+    }
+
+    document.getElementById("verificationForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.getElementById("verificationSubmit");
+      const ticketId = document.getElementById("ticketId").value.trim();
+      button.disabled = true;
+      button.textContent = "Checking images…";
+
+      const formData = new FormData();
+      formData.append("contractor_latitude", document.getElementById("contractorLatitude").value);
+      formData.append("contractor_longitude", document.getElementById("contractorLongitude").value);
+      formData.append("contractor_bearing", document.getElementById("contractorBearing").value);
+      formData.append("before_image", document.getElementById("beforeImage").files[0]);
+      formData.append("after_image", document.getElementById("afterImage").files[0]);
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/verify-resolution/${encodeURIComponent(ticketId)}`,
+          { method: "POST", body: formData }
+        );
+        const result = await response.json();
+
+        if (!response.ok) {
+          const detail = result.detail;
+          const verification = detail && typeof detail === "object"
+            ? detail
+            : { reason: String(detail || "The verification request failed.") };
+          showVerificationResult(false, verification);
+          return;
+        }
+
+        showVerificationResult(result.verified, result);
+        await loadTickets();
+      } catch (error) {
+        showVerificationResult(false, {}, error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Check and verify repair";
+      }
+    });
+
+    function makeTicketCard(ticket) {
+      const card = document.createElement("article");
+      card.className = "ticket-card";
+
+      const topline = document.createElement("div");
+      topline.className = "ticket-topline";
+      const category = document.createElement("h3");
+      category.textContent = ticket.category;
+
+      const priority = document.createElement("span");
+      priority.className = `ticket-tag priority-${ticket.priority.toLowerCase()}`;
+      priority.textContent = ticket.priority;
+      topline.append(category, priority);
+
+      const detail = document.createElement("p");
+      detail.textContent = `${ticket.report_count} report${ticket.report_count === 1 ? "" : "s"} · ${ticket.status.replace("_", " ")}`;
+
+      const location = document.createElement("p");
+      location.textContent = `${Number(ticket.latitude).toFixed(5)}, ${Number(ticket.longitude).toFixed(5)}`;
+
+      const idRow = document.createElement("div");
+      idRow.className = "ticket-id-row";
+      const id = document.createElement("code");
+      id.textContent = ticket.id;
+      const copyButton = document.createElement("button");
+      copyButton.className = "secondary-button copy-button";
+      copyButton.type = "button";
+      copyButton.textContent = "Copy ID";
+      copyButton.addEventListener("click", () => copyTicketId(ticket.id, copyButton));
+      idRow.append(id, copyButton);
+
+      card.append(topline, detail, location, idRow);
+      return card;
+    }
+
+    async function copyTicketId(ticketId, button) {
+      try {
+        await navigator.clipboard.writeText(ticketId);
+        button.textContent = "Copied";
+      } catch {
+        const temporaryInput = document.createElement("textarea");
+        temporaryInput.value = ticketId;
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+        document.body.append(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand("copy");
+        temporaryInput.remove();
+        button.textContent = copied ? "Copied" : "Copy failed";
+      }
+
+      window.setTimeout(() => {
+        button.textContent = "Copy ID";
+      }, 1600);
+    }
+
+    async function loadTickets() {
+      dashboardStatus.textContent = "Loading tickets…";
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/tickets`);
+        if (!response.ok) {
+          throw new Error(`Ticket request failed (${response.status}).`);
+        }
+
+        const tickets = await response.json();
+        ticketList.replaceChildren();
+
+        if (tickets.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = "No master tickets yet. Be the first to report an issue.";
+          ticketList.append(empty);
+        } else {
+          tickets.forEach((ticket) => ticketList.append(makeTicketCard(ticket)));
+        }
+
+        dashboardStatus.textContent = `${tickets.length} master ticket${tickets.length === 1 ? "" : "s"} · refreshes every 15 seconds`;
+      } catch (error) {
+        dashboardStatus.textContent = `Could not load tickets: ${error.message}`;
+        ticketList.replaceChildren();
+        const empty = document.createElement("p");
+        empty.className = "empty-state";
+        empty.textContent = "Check that the FastAPI server is running at 127.0.0.1:8000.";
+        ticketList.append(empty);
+      }
+    }
+
+    document.getElementById("refreshTickets").addEventListener("click", loadTickets);
+    loadTickets();
+    window.setInterval(loadTickets, 15000);
+  </script>
+</body>
+</html>

@@ -4,6 +4,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -32,7 +33,22 @@ class MasterTicket(BaseModel):
     status: Literal["OPEN", "VERIFIED_CLOSED"]
 
 
+class ResolutionVerificationResponse(BaseModel):
+    ticket: MasterTicket
+    verified: bool
+    scene_similarity_score: float
+    defect_reduction_percent: float
+    reason: str
+
+
 app = FastAPI(title="Geo-Spatial Civic Auditing & Deduplication Engine")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 EARTH_RADIUS_METERS = 6_371_000
 DEDUPLICATION_RADIUS_METERS = 15
@@ -128,7 +144,10 @@ def report_issue(request: ReportIssueRequest) -> MasterTicket:
         return ticket
 
 
-@app.post("/verify-resolution/{ticket_id}", response_model=MasterTicket)
+@app.post(
+    "/verify-resolution/{ticket_id}",
+    response_model=ResolutionVerificationResponse,
+)
 async def verify_resolution(
     ticket_id: str,
     contractor_latitude: float = Form(..., ge=-90, le=90),
@@ -136,7 +155,7 @@ async def verify_resolution(
     contractor_bearing: float = Form(..., ge=0, le=360),
     before_image: UploadFile = File(...),
     after_image: UploadFile = File(...),
-) -> MasterTicket:
+) -> ResolutionVerificationResponse:
     with _tickets_lock:
         ticket = _tickets.get(ticket_id)
         if ticket is None:
@@ -181,7 +200,13 @@ async def verify_resolution(
 
     with _tickets_lock:
         ticket.status = "VERIFIED_CLOSED"
-        return ticket
+        return ResolutionVerificationResponse(
+            ticket=ticket,
+            verified=True,
+            scene_similarity_score=verification["scene_similarity_score"],
+            defect_reduction_percent=verification["defect_reduction_percent"],
+            reason=verification["reason"],
+        )
 
 
 @app.get("/tickets", response_model=list[MasterTicket])
