@@ -1,3 +1,6 @@
 fastapi
 uvicorn
 pydantic
+numpy
+opencv-python-headless
+python-multipart

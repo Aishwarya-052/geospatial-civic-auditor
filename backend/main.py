@@ -3,8 +3,11 @@ from threading import RLock
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+
+from ai_engine.verifier import verify_before_after
 
 
 class ReportIssueRequest(BaseModel):
@@ -15,14 +18,6 @@ class ReportIssueRequest(BaseModel):
     longitude: float = Field(ge=-180, le=180)
     compass_bearing: float = Field(ge=0, le=360)
     description: str
-
-
-class VerifyResolutionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-
-    contractor_latitude: float = Field(ge=-90, le=90)
-    contractor_longitude: float = Field(ge=-180, le=180)
-    contractor_bearing: float = Field(ge=0, le=360)
 
 
 class MasterTicket(BaseModel):
@@ -134,8 +129,13 @@ def report_issue(request: ReportIssueRequest) -> MasterTicket:
 
 
 @app.post("/verify-resolution/{ticket_id}", response_model=MasterTicket)
-def verify_resolution(
-    ticket_id: str, request: VerifyResolutionRequest
+async def verify_resolution(
+    ticket_id: str,
+    contractor_latitude: float = Form(..., ge=-90, le=90),
+    contractor_longitude: float = Form(..., ge=-180, le=180),
+    contractor_bearing: float = Form(..., ge=0, le=360),
+    before_image: UploadFile = File(...),
+    after_image: UploadFile = File(...),
 ) -> MasterTicket:
     with _tickets_lock:
         ticket = _tickets.get(ticket_id)
@@ -145,8 +145,8 @@ def verify_resolution(
         distance = haversine_distance_meters(
             ticket.latitude,
             ticket.longitude,
-            request.contractor_latitude,
-            request.contractor_longitude,
+            contractor_latitude,
+            contractor_longitude,
         )
         if distance > RESOLUTION_RADIUS_METERS:
             raise HTTPException(
@@ -159,7 +159,7 @@ def verify_resolution(
             )
 
         bearing_difference = bearing_difference_degrees(
-            ticket.compass_bearing, request.contractor_bearing
+            ticket.compass_bearing, contractor_bearing
         )
         if bearing_difference > MAX_BEARING_DIFFERENCE_DEGREES:
             raise HTTPException(
@@ -171,6 +171,15 @@ def verify_resolution(
                 ),
             )
 
+    before_bytes = await before_image.read()
+    after_bytes = await after_image.read()
+    verification = await run_in_threadpool(
+        verify_before_after, before_bytes, after_bytes
+    )
+    if not verification["verified"]:
+        raise HTTPException(status_code=400, detail=verification)
+
+    with _tickets_lock:
         ticket.status = "VERIFIED_CLOSED"
         return ticket
 
