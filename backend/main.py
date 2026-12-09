@@ -1,6 +1,8 @@
+from contextlib import contextmanager
 from math import asin, cos, radians, sin, sqrt
-from threading import RLock
-from typing import Literal
+from pathlib import Path
+import sqlite3
+from typing import Iterator, Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -55,8 +57,53 @@ DEDUPLICATION_RADIUS_METERS = 15
 RESOLUTION_RADIUS_METERS = 10
 MAX_BEARING_DIFFERENCE_DEGREES = 35
 
-_tickets: dict[str, MasterTicket] = {}
-_tickets_lock = RLock()
+DATABASE_PATH = Path(__file__).resolve().parent.parent / "civic_auditor.db"
+
+
+@contextmanager
+def _connect_database() -> Iterator[sqlite3.Connection]:
+    """Open a short-lived SQLite connection and always close it."""
+    connection = sqlite3.connect(DATABASE_PATH, timeout=10)
+    connection.row_factory = sqlite3.Row
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
+
+
+def initialize_database() -> None:
+    """Create the master-ticket table the first time the backend starts."""
+    with _connect_database() as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tickets (
+                id TEXT PRIMARY KEY,
+                category TEXT NOT NULL,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                compass_bearing REAL NOT NULL,
+                description TEXT NOT NULL,
+                report_count INTEGER NOT NULL,
+                priority TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_tickets_category_status
+            ON tickets (category, status)
+            """
+        )
+
+
+def _ticket_from_row(row: sqlite3.Row) -> MasterTicket:
+    """Convert a SQLite result row into the API's ticket model."""
+    return MasterTicket(**dict(row))
+
+
+initialize_database()
 
 
 def haversine_distance_meters(
@@ -95,12 +142,19 @@ def priority_for_report_count(report_count: int) -> Literal["NORMAL", "MEDIUM", 
 
 @app.post("/report-issue", response_model=MasterTicket)
 def report_issue(request: ReportIssueRequest) -> MasterTicket:
-    with _tickets_lock:
-        nearby_tickets = (
-            ticket
-            for ticket in _tickets.values()
-            if ticket.status == "OPEN" and ticket.category == request.category
-        )
+    with _connect_database() as connection:
+        # Lock writes while finding a match, so simultaneous reports cannot
+        # create duplicate master tickets for the same nearby issue.
+        connection.execute("BEGIN IMMEDIATE")
+        nearby_rows = connection.execute(
+            """
+            SELECT *
+            FROM tickets
+            WHERE status = ? AND category = ?
+            """,
+            ("OPEN", request.category),
+        ).fetchall()
+        nearby_tickets = [_ticket_from_row(row) for row in nearby_rows]
         matching_ticket = min(
             (
                 ticket
@@ -127,6 +181,18 @@ def report_issue(request: ReportIssueRequest) -> MasterTicket:
             matching_ticket.priority = priority_for_report_count(
                 matching_ticket.report_count
             )
+            connection.execute(
+                """
+                UPDATE tickets
+                SET report_count = ?, priority = ?
+                WHERE id = ?
+                """,
+                (
+                    matching_ticket.report_count,
+                    matching_ticket.priority,
+                    matching_ticket.id,
+                ),
+            )
             return matching_ticket
 
         ticket = MasterTicket(
@@ -140,7 +206,26 @@ def report_issue(request: ReportIssueRequest) -> MasterTicket:
             priority="NORMAL",
             status="OPEN",
         )
-        _tickets[ticket.id] = ticket
+        connection.execute(
+            """
+            INSERT INTO tickets (
+                id, category, latitude, longitude, compass_bearing,
+                description, report_count, priority, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                ticket.id,
+                ticket.category,
+                ticket.latitude,
+                ticket.longitude,
+                ticket.compass_bearing,
+                ticket.description,
+                ticket.report_count,
+                ticket.priority,
+                ticket.status,
+            ),
+        )
         return ticket
 
 
@@ -156,39 +241,42 @@ async def verify_resolution(
     before_image: UploadFile = File(...),
     after_image: UploadFile = File(...),
 ) -> ResolutionVerificationResponse:
-    with _tickets_lock:
-        ticket = _tickets.get(ticket_id)
-        if ticket is None:
-            raise HTTPException(status_code=404, detail="Ticket not found")
+    with _connect_database() as connection:
+        row = connection.execute(
+            "SELECT * FROM tickets WHERE id = ?", (ticket_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    ticket = _ticket_from_row(row)
 
-        distance = haversine_distance_meters(
-            ticket.latitude,
-            ticket.longitude,
-            contractor_latitude,
-            contractor_longitude,
+    distance = haversine_distance_meters(
+        ticket.latitude,
+        ticket.longitude,
+        contractor_latitude,
+        contractor_longitude,
+    )
+    if distance > RESOLUTION_RADIUS_METERS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Contractor is too far from the ticket location "
+                f"({distance:.2f} meters; maximum is "
+                f"{RESOLUTION_RADIUS_METERS} meters)"
+            ),
         )
-        if distance > RESOLUTION_RADIUS_METERS:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Contractor is too far from the ticket location "
-                    f"({distance:.2f} meters; maximum is "
-                    f"{RESOLUTION_RADIUS_METERS} meters)"
-                ),
-            )
 
-        bearing_difference = bearing_difference_degrees(
-            ticket.compass_bearing, contractor_bearing
+    bearing_difference = bearing_difference_degrees(
+        ticket.compass_bearing, contractor_bearing
+    )
+    if bearing_difference > MAX_BEARING_DIFFERENCE_DEGREES:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Contractor bearing does not match the ticket "
+                f"({bearing_difference:.2f} degrees; maximum is "
+                f"{MAX_BEARING_DIFFERENCE_DEGREES} degrees)"
+            ),
         )
-        if bearing_difference > MAX_BEARING_DIFFERENCE_DEGREES:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Contractor bearing does not match the ticket "
-                    f"({bearing_difference:.2f} degrees; maximum is "
-                    f"{MAX_BEARING_DIFFERENCE_DEGREES} degrees)"
-                ),
-            )
 
     before_bytes = await before_image.read()
     after_bytes = await after_image.read()
@@ -198,25 +286,40 @@ async def verify_resolution(
     if not verification["verified"]:
         raise HTTPException(status_code=400, detail=verification)
 
-    with _tickets_lock:
-        ticket.status = "VERIFIED_CLOSED"
-        return ResolutionVerificationResponse(
-            ticket=ticket,
-            verified=True,
-            scene_similarity_score=verification["scene_similarity_score"],
-            defect_reduction_percent=verification["defect_reduction_percent"],
-            reason=verification["reason"],
+    with _connect_database() as connection:
+        connection.execute(
+            "UPDATE tickets SET status = ? WHERE id = ?",
+            ("VERIFIED_CLOSED", ticket_id),
         )
+        updated_row = connection.execute(
+            "SELECT * FROM tickets WHERE id = ?", (ticket_id,)
+        ).fetchone()
+    if updated_row is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    return ResolutionVerificationResponse(
+        ticket=_ticket_from_row(updated_row),
+        verified=True,
+        scene_similarity_score=verification["scene_similarity_score"],
+        defect_reduction_percent=verification["defect_reduction_percent"],
+        reason=verification["reason"],
+    )
 
 
 @app.get("/tickets", response_model=list[MasterTicket])
 def get_tickets() -> list[MasterTicket]:
-    priority_order = {"HIGH": 0, "MEDIUM": 1, "NORMAL": 2}
-    with _tickets_lock:
-        return sorted(
-            _tickets.values(),
-            key=lambda ticket: (
-                priority_order[ticket.priority],
-                -ticket.report_count,
-            ),
-        )
+    with _connect_database() as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM tickets
+            ORDER BY
+                CASE priority
+                    WHEN 'HIGH' THEN 0
+                    WHEN 'MEDIUM' THEN 1
+                    ELSE 2
+                END,
+                report_count DESC
+            """
+        ).fetchall()
+    return [_ticket_from_row(row) for row in rows]
