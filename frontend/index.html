@@ -603,8 +603,10 @@
   </main>
 
   <script>
-    // Keep the API address in one place so it is easy to change for deployment.
-    const API_BASE_URL = "http://127.0.0.1:8000";
+    // Use this server when deployed, or the local API when opened as a file.
+    const API_BASE_URL = window.location.protocol === "file:"
+      ? "http://127.0.0.1:8000"
+      : window.location.origin;
     const ticketList = document.getElementById("ticketList");
     const dashboardStatus = document.getElementById("dashboardStatus");
 

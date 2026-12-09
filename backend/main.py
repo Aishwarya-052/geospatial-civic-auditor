@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -51,6 +52,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/")
+def serve_frontend() -> FileResponse:
+    return FileResponse("frontend/index.html")
+
 
 EARTH_RADIUS_METERS = 6_371_000
 DEDUPLICATION_RADIUS_METERS = 15
