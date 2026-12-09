@@ -1025,7 +1025,7 @@
       <div id="cityMap" role="application" aria-label="Map of civic issue master tickets"></div>
       <div class="map-footnote">
         <span id="mapStatus" role="status" aria-live="polite">Waiting for ticket data…</span>
-        <span>Map © OpenStreetMap contributors · Click a marker to select its ticket</span>
+        <span>Map © CARTO · © OpenStreetMap contributors · Click a marker to select its ticket</span>
       </div>
     </section>
 
@@ -1175,7 +1175,7 @@
       <div class="ticket-list" id="ticketList"></div>
     </section>
 
-    <p class="footer-note">Device GPS and compass access may require HTTPS or localhost. Map tiles © OpenStreetMap contributors.</p>
+    <p class="footer-note">Device GPS and compass access may require HTTPS or localhost. Map tiles © CARTO and OpenStreetMap contributors.</p>
   </main>
 
   <script
@@ -1202,9 +1202,9 @@
       }
 
       cityMap = L.map("cityMap").setView([12.9716, 77.5946], 13);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
         maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
+        attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors &copy; <a href=\"https://carto.com/attributions\">CARTO</a>"
       }).addTo(cityMap);
       ticketLayers = L.layerGroup().addTo(cityMap);
     }
